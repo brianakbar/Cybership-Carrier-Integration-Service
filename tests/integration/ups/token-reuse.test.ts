@@ -1,14 +1,15 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import axios from "axios";
-import { UpsClient } from "../../src/carriers/ups/ups.client";
-import { UpsAuthService } from "../../src/carriers/ups/ups.auth";
-import type { RateRequest } from "../../src/domain/rate-request";
+import { UpsClient } from "../../../src/carriers/ups/ups.client";
+import { UpsAuthService } from "../../../src/carriers/ups/ups.auth";
+import type { RateRequest } from "../../../src/domain/rate-request";
 import type { AxiosInstance } from "axios";
 
+// Mock axios
 vi.mock("axios");
 const mockedAxios = vi.mocked(axios, true);
 
-describe("UpsClient - Token Expiry Refresh", () => {
+describe("UpsClient - Token Reuse", () => {
   let carrier: UpsClient;
   let mockHttpClient: AxiosInstance;
 
@@ -47,7 +48,7 @@ describe("UpsClient - Token Expiry Refresh", () => {
     RateResponse: {
       RatedShipment: [
         {
-          Service: { Code: "03", Description: "UPS Ground" },
+          Service: { Code: "03" },
           TotalCharges: {
             MonetaryValue: "15.50",
             CurrencyCode: "USD",
@@ -58,7 +59,6 @@ describe("UpsClient - Token Expiry Refresh", () => {
   };
 
   beforeEach(() => {
-    vi.useFakeTimers();
     vi.clearAllMocks();
 
     mockHttpClient = {
@@ -70,59 +70,39 @@ describe("UpsClient - Token Expiry Refresh", () => {
     carrier = new UpsClient(authService, mockHttpClient);
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("refreshes token after expiry", async () => {
-    // Initial time
-    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
-
+  it("reuses valid token", async () => {
     const postMock = vi
       .fn()
-      // First token
+      // First call -> token endpoint
       .mockResolvedValueOnce({
         data: {
-          access_token: "first-token",
-          expires_in: 3600, // 1 hour
+          access_token: "mock-token",
+          expires_in: 3600,
         },
       })
       // First rate call
       .mockResolvedValueOnce({
         data: mockRateResponse,
       })
-      // Second token (after expiry)
-      .mockResolvedValueOnce({
-        data: {
-          access_token: "second-token",
-          expires_in: 3600,
-        },
-      })
-      // Second rate call
+      // Second rate call (should reuse token)
       .mockResolvedValueOnce({
         data: mockRateResponse,
       });
 
     mockHttpClient.post = postMock;
 
-    // First call -> gets first-token
+    // Call twice
+    await carrier.getRates(mockRateRequest);
     await carrier.getRates(mockRateRequest);
 
-    // Move time forward 2 hours (token expired)
-    vi.setSystemTime(new Date("2026-01-01T02:00:00Z"));
+    // 1 token call + 2 rate calls
+    expect(postMock).toHaveBeenCalledTimes(3);
 
-    // Second call -> should fetch new token
-    await carrier.getRates(mockRateRequest);
-
-    // Expect:
-    // token, rate, token again, rate again
-    expect(postMock).toHaveBeenCalledTimes(4);
-
-    // Verify token endpoint called twice
+    // Ensure token endpoint was only called once
     const tokenCalls = postMock.mock.calls.filter((call) =>
       call[0].includes("/security/v1/oauth/token"),
     );
 
-    expect(tokenCalls.length).toBe(2);
+    expect(tokenCalls.length).toBe(1);
   });
 });

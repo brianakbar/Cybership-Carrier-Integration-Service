@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import axios from "axios";
-import { UpsClient } from "../../src/carriers/ups/ups.client";
-import { UpsAuthService } from "../../src/carriers/ups/ups.auth";
-import type { RateRequest } from "../../src/domain/rate-request";
+import { UpsClient } from "../../../src/carriers/ups/ups.client";
+import { UpsAuthService } from "../../../src/carriers/ups/ups.auth";
+import type { RateRequest } from "../../../src/domain/rate-request";
 import type { AxiosInstance } from "axios";
 
 vi.mock("axios");
