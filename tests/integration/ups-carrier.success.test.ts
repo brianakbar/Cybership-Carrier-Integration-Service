@@ -55,14 +55,14 @@ describe("UpsClient - Successful Rate Flow", () => {
 
     postMock = vi
       .fn()
-      // 1️⃣ OAuth call
+      // OAuth call
       .mockResolvedValueOnce({
         data: {
           access_token: "mock-token",
           expires_in: 3600,
         },
       })
-      // 2️⃣ Rate call
+      // Rate call
       .mockResolvedValueOnce({
         data: {
           RateResponse: {
